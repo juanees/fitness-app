@@ -7,6 +7,7 @@ import { useAppData } from "../context/AppDataContext";
 import {
   getDb,
   insertWeek,
+  loadAllDailyWorkoutLogs,
   loadAllWeeks,
   loadSettings,
   nextWeekIndex,
@@ -44,7 +45,7 @@ function isoDateDaysAgo(days: number): string {
 }
 
 export default function LogWeek() {
-  const { ready, weeks, settings, refresh } = useAppData();
+  const { ready, weeks, settings, refresh, dailyWorkoutLogs } = useAppData();
 
   const [programStart, setProgramStart] = useState(() => isoDateDaysAgo(7));
   const [peso, setPeso] = useState("");
@@ -79,8 +80,8 @@ export default function LogWeek() {
 
   const analysis = useMemo(() => {
     if (!settings || weeks.length === 0) return null;
-    return analyzeBearMode(weeks, settings, { applyAdjustments: false });
-  }, [weeks, settings]);
+    return analyzeBearMode(weeks, settings, { applyAdjustments: false, dailyWorkoutLogs });
+  }, [weeks, settings, dailyWorkoutLogs]);
 
   const livePreview = useMemo(() => {
     if (!settings) return null;
@@ -176,7 +177,11 @@ export default function LogWeek() {
 
       const updatedWeeks = loadAllWeeks(db);
       const nextSettings = loadSettings(db);
-      const next = analyzeBearMode(updatedWeeks, nextSettings, { applyAdjustments: true });
+      const dailyLogs = loadAllDailyWorkoutLogs(db);
+      const next = analyzeBearMode(updatedWeeks, nextSettings, {
+        applyAdjustments: true,
+        dailyWorkoutLogs: dailyLogs,
+      });
       updateTargetsFromAnalysis(
         db,
         next.suggestedTargets.kcal,

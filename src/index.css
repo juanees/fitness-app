@@ -390,6 +390,45 @@ a.button-link.ghost,
   text-transform: uppercase;
 }
 
+.daily-log-card {
+  margin-top: 1.25rem;
+}
+
+.daily-log-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 0.65rem;
+}
+
+.daily-log-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.daily-log-row label {
+  font-size: 0.78rem;
+  color: #8a8580;
+}
+
+.daily-log-hint {
+  font-size: 0.75rem;
+  color: #6a6560;
+}
+
+.daily-save-ok {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #a3d9a4;
+}
+
+.daily-save-err {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #e8a0a0;
+}
+
 .alert-strip {
   border-color: #5a3d3d;
   background: #221a1a;

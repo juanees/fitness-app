@@ -33,6 +33,9 @@ export default function Layout() {
           <NavLink to={{ pathname: "/workout", search }} className={linkClass}>
             Próximo entreno
           </NavLink>
+          <NavLink to={{ pathname: "/daily", search }} className={linkClass}>
+            Entreno diario
+          </NavLink>
           <NavLink to={{ pathname: "/log", search }} className={linkClass}>
             Registro semanal
           </NavLink>

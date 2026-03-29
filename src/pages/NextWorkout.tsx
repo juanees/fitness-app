@@ -36,7 +36,7 @@ export default function NextWorkout() {
     );
   }
 
-  const last = weeks[weeks.length - 1]!;
+  const last = analysis.mergedLastWeek!;
   const { title, blocks } = buildSessionBlocks(slot.session, last, analysis.deload);
 
   const sleepAlert = last.sueno_media < 6.5;

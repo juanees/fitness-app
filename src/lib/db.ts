@@ -76,6 +76,16 @@ function migrate(db: Database): void {
     db.run("INSERT INTO settings (id, program_start_iso) VALUES (1, date('now', '-7 days'))");
   }
   ensureWeekBioColumns(db);
+  db.run(`
+    CREATE TABLE IF NOT EXISTS daily_workout_logs (
+      date_iso TEXT PRIMARY KEY,
+      session TEXT,
+      sentadilla REAL,
+      banca REAL,
+      pm REAL,
+      notas TEXT
+    );
+  `);
 }
 
 function ensureWeekBioColumns(db: Database): void {
@@ -253,4 +263,68 @@ export function updateTargetsFromAnalysis(
     Math.round(g),
     Math.round(c),
   ]);
+}
+
+export type DailyWorkoutLogRow = {
+  date_iso: string;
+  session: string | null;
+  sentadilla: number | null;
+  banca: number | null;
+  pm: number | null;
+  notas: string | null;
+};
+
+export function loadDailyWorkoutLog(db: Database, dateIso: string): DailyWorkoutLogRow | null {
+  const stmt = db.prepare(
+    `SELECT date_iso, session, sentadilla, banca, pm, notas FROM daily_workout_logs WHERE date_iso = ?`
+  );
+  stmt.bind([dateIso]);
+  if (!stmt.step()) {
+    stmt.free();
+    return null;
+  }
+  const row = stmt.get() as (string | number | null)[];
+  stmt.free();
+  return {
+    date_iso: String(row[0]),
+    session: row[1] != null ? String(row[1]) : null,
+    sentadilla: row[2] != null ? Number(row[2]) : null,
+    banca: row[3] != null ? Number(row[3]) : null,
+    pm: row[4] != null ? Number(row[4]) : null,
+    notas: row[5] != null ? String(row[5]) : null,
+  };
+}
+
+export function upsertDailyWorkoutLog(db: Database, log: DailyWorkoutLogRow): void {
+  db.run(
+    `INSERT OR REPLACE INTO daily_workout_logs (date_iso, session, sentadilla, banca, pm, notas)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [
+      log.date_iso,
+      log.session,
+      log.sentadilla,
+      log.banca,
+      log.pm,
+      log.notas,
+    ]
+  );
+}
+
+export function loadAllDailyWorkoutLogs(db: Database): DailyWorkoutLogRow[] {
+  const r = db.exec(
+    `SELECT date_iso, session, sentadilla, banca, pm, notas FROM daily_workout_logs ORDER BY date_iso ASC`
+  );
+  const table = r[0];
+  if (!table) return [];
+  return table.values.map((row) => {
+    const rowArr = row as (string | number | null)[];
+    return {
+      date_iso: String(rowArr[0]),
+      session: rowArr[1] != null ? String(rowArr[1]) : null,
+      sentadilla: rowArr[2] != null ? Number(rowArr[2]) : null,
+      banca: rowArr[3] != null ? Number(rowArr[3]) : null,
+      pm: rowArr[4] != null ? Number(rowArr[4]) : null,
+      notas: rowArr[5] != null ? String(rowArr[5]) : null,
+    };
+  });
 }

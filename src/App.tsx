@@ -5,6 +5,7 @@ import Dashboard from "./pages/Dashboard";
 import NextWorkout from "./pages/NextWorkout";
 import LogWeek from "./pages/LogWeek";
 import BearGuide from "./pages/BearGuide";
+import DailyWorkout from "./pages/DailyWorkout";
 
 export default function App() {
   return (
@@ -14,6 +15,7 @@ export default function App() {
           <Route element={<Layout />}>
             <Route index element={<Dashboard />} />
             <Route path="workout" element={<NextWorkout />} />
+            <Route path="daily" element={<DailyWorkout />} />
             <Route path="log" element={<LogWeek />} />
             <Route path="bear" element={<BearGuide />} />
             <Route path="*" element={<Navigate to="/" replace />} />

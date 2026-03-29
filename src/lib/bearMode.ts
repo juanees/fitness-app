@@ -1,4 +1,4 @@
-import type { SettingsRow, WeekRow } from "./db";
+import type { DailyWorkoutLogRow, SettingsRow, WeekRow } from "./db";
 import { asciiStrengthBlock, asciiWeightChart } from "./charts";
 
 export type Alert = {
@@ -49,6 +49,8 @@ export type BearAnalysis = {
   coachOrder: string;
   /** True when that lift needs a 10 % deload next session (2 failed weeks). */
   deload: { sent: boolean; banca: boolean; pm: boolean };
+  /** Última fila semanal con sent/banca/pm fusionados con registros diarios (misma semana en DB). */
+  mergedLastWeek: WeekRow | null;
   suggestedTargets: {
     kcal: number;
     protein_g: number;
@@ -96,12 +98,56 @@ function avgWeeklyGain(weeks: WeekRow[], span = 4): number | null {
   return slice.reduce((a, b) => a + b, 0) / slice.length;
 }
 
+/**
+ * Por cada movimiento, gana el valor con fecha más reciente: cierre semanal (`week_ending_iso`) vs cada registro diario con kg.
+ */
+export function mergeLastWeekStrengthWithDailyLogs(
+  last: WeekRow,
+  dailyLogs: DailyWorkoutLogRow[]
+): WeekRow {
+  if (dailyLogs.length === 0) return last;
+
+  const pick = (lift: "sentadilla" | "banca" | "pm"): number => {
+    const base = last[lift];
+    const wDate = last.week_ending_iso ?? "";
+    let bestVal = base;
+    let bestDate = wDate;
+    for (const d of dailyLogs) {
+      const v = d[lift];
+      if (v == null) continue;
+      if (d.date_iso > bestDate) {
+        bestDate = d.date_iso;
+        bestVal = v;
+      } else if (d.date_iso === bestDate) {
+        bestVal = Math.max(bestVal, v);
+      }
+    }
+    return bestVal;
+  };
+
+  return {
+    ...last,
+    sentadilla: pick("sentadilla"),
+    banca: pick("banca"),
+    pm: pick("pm"),
+  };
+}
+
 export function analyzeBearMode(
-  weeks: WeekRow[],
+  weeksIn: WeekRow[],
   settings: SettingsRow,
-  opts?: { applyAdjustments?: boolean }
+  opts?: { applyAdjustments?: boolean; dailyWorkoutLogs?: DailyWorkoutLogRow[] }
 ): BearAnalysis {
   const apply = opts?.applyAdjustments !== false;
+  const dailyLogs = opts?.dailyWorkoutLogs ?? [];
+  const weeks =
+    weeksIn.length === 0
+      ? weeksIn
+      : [
+          ...weeksIn.slice(0, -1),
+          mergeLastWeekStrengthWithDailyLogs(weeksIn[weeksIn.length - 1]!, dailyLogs),
+        ];
+
   const last = weeks[weeks.length - 1];
   const prev = weeks.length >= 2 ? weeks[weeks.length - 2] : null;
   const meta = targetWeeklyGainKg(settings.program_start_iso);
@@ -233,6 +279,14 @@ export function analyzeBearMode(
   const weeksSpan = Math.max(1, weeks.length - 1);
   const trendPerWeek = weeks.length >= 2 ? totalGain / weeksSpan : 0;
 
+  const lastIn = weeksIn.length > 0 ? weeksIn[weeksIn.length - 1]! : null;
+  const strengthFromDaily =
+    lastIn &&
+    last &&
+    (lastIn.sentadilla !== last.sentadilla ||
+      lastIn.banca !== last.banca ||
+      lastIn.pm !== last.pm);
+
   const summaryLines = [
     last
       ? `SEMANA ${weekLabel} – BEAR-MODE TRACKER`
@@ -241,7 +295,9 @@ export function analyzeBearMode(
       ? `Peso: ${last.peso.toFixed(1).replace(".", ",")} kg (${vsPrev}) │ Tendencia global: ${weeksSpan} sem ${totalGain >= 0 ? "+" : ""}${totalGain.toFixed(1).replace(".", ",")} kg (${trendPerWeek.toFixed(2).replace(".", ",")} kg/semana)`
       : "",
     last
-      ? `Sueño: ${last.sueno_media.toFixed(1).replace(".", ",")} h │ Fuerza: Sent ${last.sentadilla} kg, Banca ${last.banca} kg, PM ${last.pm} kg`
+      ? `Sueño: ${last.sueno_media.toFixed(1).replace(".", ",")} h │ Fuerza: Sent ${last.sentadilla} kg, Banca ${last.banca} kg, PM ${last.pm} kg${
+          strengthFromDaily ? " (incluye kg de entreno diario posterior al cierre semanal)" : ""
+        }`
       : "",
   ].filter(Boolean);
 
@@ -269,6 +325,7 @@ export function analyzeBearMode(
     alerts,
     coachOrder,
     deload: { sent: deloadSent, banca: deloadBanca, pm: deloadPm },
+    mergedLastWeek: last ?? null,
     suggestedTargets: {
       kcal: Math.round(kcal),
       protein_g: Math.round(p),
