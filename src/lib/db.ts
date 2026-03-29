@@ -67,6 +67,32 @@ function migrate(db: Database): void {
   if (settingsCount === 0) {
     db.run("INSERT INTO settings (id) VALUES (1)");
   }
+  ensureWeekBioColumns(db);
+}
+
+function ensureWeekBioColumns(db: Database): void {
+  const t = db.exec("PRAGMA table_info(weeks)");
+  const cols = new Set<string>();
+  const table = t[0];
+  if (table) {
+    for (const row of table.values as (string | number | null)[][]) {
+      cols.add(String(row[1]));
+    }
+  }
+  const additions: [string, string][] = [
+    ["bio_grasa_pct", "REAL"],
+    ["bio_musculo_kg", "REAL"],
+    ["bio_agua_pct", "REAL"],
+    ["bio_hueso_kg", "REAL"],
+    ["bio_grasa_visceral", "REAL"],
+    ["bio_tmb_kcal", "REAL"],
+    ["bio_edad_metabolica", "REAL"],
+  ];
+  for (const [name, sqlType] of additions) {
+    if (!cols.has(name)) {
+      db.run(`ALTER TABLE weeks ADD COLUMN ${name} ${sqlType}`);
+    }
+  }
 }
 
 export function persistDb(db: Database): void {
@@ -121,11 +147,19 @@ export type WeekRow = {
   fallo_sent: number;
   fallo_banca: number;
   fallo_pm: number;
+  bio_grasa_pct: number | null;
+  bio_musculo_kg: number | null;
+  bio_agua_pct: number | null;
+  bio_hueso_kg: number | null;
+  bio_grasa_visceral: number | null;
+  bio_tmb_kcal: number | null;
+  bio_edad_metabolica: number | null;
 };
 
 export function loadAllWeeks(db: Database): WeekRow[] {
   const res = db.exec(
-    `SELECT id, week_index, week_ending_iso, peso, sueno_media, sentadilla, banca, pm, cintura, brazo, pecho, cardio_min, notas, fallo_sent, fallo_banca, fallo_pm
+    `SELECT id, week_index, week_ending_iso, peso, sueno_media, sentadilla, banca, pm, cintura, brazo, pecho, cardio_min, notas, fallo_sent, fallo_banca, fallo_pm,
+            bio_grasa_pct, bio_musculo_kg, bio_agua_pct, bio_hueso_kg, bio_grasa_visceral, bio_tmb_kcal, bio_edad_metabolica
      FROM weeks ORDER BY week_index ASC`
   );
   const table = res[0];
@@ -148,6 +182,13 @@ export function loadAllWeeks(db: Database): WeekRow[] {
     fallo_sent: Number(row[13]),
     fallo_banca: Number(row[14]),
     fallo_pm: Number(row[15]),
+    bio_grasa_pct: row[16] != null ? Number(row[16]) : null,
+    bio_musculo_kg: row[17] != null ? Number(row[17]) : null,
+    bio_agua_pct: row[18] != null ? Number(row[18]) : null,
+    bio_hueso_kg: row[19] != null ? Number(row[19]) : null,
+    bio_grasa_visceral: row[20] != null ? Number(row[20]) : null,
+    bio_tmb_kcal: row[21] != null ? Number(row[21]) : null,
+    bio_edad_metabolica: row[22] != null ? Number(row[22]) : null,
   }));
 }
 
@@ -161,8 +202,9 @@ export function insertWeek(
   w: Omit<WeekRow, "id">
 ): void {
   db.run(
-    `INSERT INTO weeks (week_index, week_ending_iso, peso, sueno_media, sentadilla, banca, pm, cintura, brazo, pecho, cardio_min, notas, fallo_sent, fallo_banca, fallo_pm)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO weeks (week_index, week_ending_iso, peso, sueno_media, sentadilla, banca, pm, cintura, brazo, pecho, cardio_min, notas, fallo_sent, fallo_banca, fallo_pm,
+                       bio_grasa_pct, bio_musculo_kg, bio_agua_pct, bio_hueso_kg, bio_grasa_visceral, bio_tmb_kcal, bio_edad_metabolica)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       w.week_index,
       w.week_ending_iso,
@@ -179,6 +221,13 @@ export function insertWeek(
       w.fallo_sent,
       w.fallo_banca,
       w.fallo_pm,
+      w.bio_grasa_pct,
+      w.bio_musculo_kg,
+      w.bio_agua_pct,
+      w.bio_hueso_kg,
+      w.bio_grasa_visceral,
+      w.bio_tmb_kcal,
+      w.bio_edad_metabolica,
     ]
   );
 }

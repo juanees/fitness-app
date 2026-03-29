@@ -20,6 +20,13 @@ function parseNum(s: string, fallback = 0): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function parseOptNum(s: string): number | null {
+  const t = s.replace(",", ".").trim();
+  if (t === "") return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
 function nextWeekIndexSync(w: WeekRow[]): number {
   if (w.length === 0) return 1;
   return Math.max(...w.map((x) => x.week_index)) + 1;
@@ -38,6 +45,13 @@ export default function LogWeek() {
   const [brazo, setBrazo] = useState("");
   const [pecho, setPecho] = useState("");
   const [cardio, setCardio] = useState("");
+  const [bioGrasa, setBioGrasa] = useState("");
+  const [bioMusculo, setBioMusculo] = useState("");
+  const [bioAgua, setBioAgua] = useState("");
+  const [bioHueso, setBioHueso] = useState("");
+  const [bioVisceral, setBioVisceral] = useState("");
+  const [bioTmb, setBioTmb] = useState("");
+  const [bioEdadMet, setBioEdadMet] = useState("");
   const [notas, setNotas] = useState("");
   const [falloSent, setFalloSent] = useState(false);
   const [falloBanca, setFalloBanca] = useState(false);
@@ -78,6 +92,13 @@ export default function LogWeek() {
       fallo_sent: falloSent ? 1 : 0,
       fallo_banca: falloBanca ? 1 : 0,
       fallo_pm: falloPm ? 1 : 0,
+      bio_grasa_pct: parseOptNum(bioGrasa),
+      bio_musculo_kg: parseOptNum(bioMusculo),
+      bio_agua_pct: parseOptNum(bioAgua),
+      bio_hueso_kg: parseOptNum(bioHueso),
+      bio_grasa_visceral: parseOptNum(bioVisceral),
+      bio_tmb_kcal: parseOptNum(bioTmb),
+      bio_edad_metabolica: parseOptNum(bioEdadMet),
     };
     const merged = [...weeks, fakeWeek];
     return analyzeBearMode(merged, settings, { applyAdjustments: false });
@@ -98,6 +119,13 @@ export default function LogWeek() {
     falloSent,
     falloBanca,
     falloPm,
+    bioGrasa,
+    bioMusculo,
+    bioAgua,
+    bioHueso,
+    bioVisceral,
+    bioTmb,
+    bioEdadMet,
   ]);
 
   const display = livePreview ?? analysis;
@@ -126,6 +154,13 @@ export default function LogWeek() {
         fallo_sent: falloSent ? 1 : 0,
         fallo_banca: falloBanca ? 1 : 0,
         fallo_pm: falloPm ? 1 : 0,
+        bio_grasa_pct: parseOptNum(bioGrasa),
+        bio_musculo_kg: parseOptNum(bioMusculo),
+        bio_agua_pct: parseOptNum(bioAgua),
+        bio_hueso_kg: parseOptNum(bioHueso),
+        bio_grasa_visceral: parseOptNum(bioVisceral),
+        bio_tmb_kcal: parseOptNum(bioTmb),
+        bio_edad_metabolica: parseOptNum(bioEdadMet),
       });
 
       const updatedWeeks = loadAllWeeks(db);
@@ -153,6 +188,13 @@ export default function LogWeek() {
       setFalloSent(false);
       setFalloBanca(false);
       setFalloPm(false);
+      setBioGrasa("");
+      setBioMusculo("");
+      setBioAgua("");
+      setBioHueso("");
+      setBioVisceral("");
+      setBioTmb("");
+      setBioEdadMet("");
     },
     [
       programStart,
@@ -170,6 +212,13 @@ export default function LogWeek() {
       falloSent,
       falloBanca,
       falloPm,
+      bioGrasa,
+      bioMusculo,
+      bioAgua,
+      bioHueso,
+      bioVisceral,
+      bioTmb,
+      bioEdadMet,
       refresh,
     ]
   );
@@ -209,75 +258,244 @@ export default function LogWeek() {
       </div>
 
       <h2>Nueva semana</h2>
-      <form onSubmit={handleSaveWeek} className="grid">
-        <div className="grid grid-2">
-          <div>
-            <label>PESO (kg)</label>
-            <input value={peso} onChange={(e) => setPeso(e.target.value)} required />
+      <form onSubmit={handleSaveWeek} className="week-form">
+        <fieldset className="form-section">
+          <legend className="form-section-title">Cuerpo y sueño</legend>
+          <div className="form-grid">
+            <div>
+              <label htmlFor="wk-peso">Peso (kg)</label>
+              <input
+                id="wk-peso"
+                inputMode="decimal"
+                autoComplete="off"
+                value={peso}
+                onChange={(e) => setPeso(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="wk-sueno">Sueño medio (h)</label>
+              <input
+                id="wk-sueno"
+                inputMode="decimal"
+                autoComplete="off"
+                value={sueno}
+                onChange={(e) => setSueno(e.target.value)}
+                required
+              />
+            </div>
           </div>
-          <div>
-            <label>SUEÑO_MEDIA (h)</label>
-            <input value={sueno} onChange={(e) => setSueno(e.target.value)} required />
+        </fieldset>
+
+        <fieldset className="form-section">
+          <legend className="form-section-title">Báscula (bioimpedancia)</legend>
+          <p className="muted form-section-hint">
+            Opcional: copia lo que muestre tu báscula. Deja en blanco lo que no tengas.
+          </p>
+          <div className="form-grid form-grid--bio">
+            <div>
+              <label htmlFor="wk-bio-grasa">Grasa corporal (%)</label>
+              <input
+                id="wk-bio-grasa"
+                inputMode="decimal"
+                autoComplete="off"
+                value={bioGrasa}
+                onChange={(e) => setBioGrasa(e.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="wk-bio-musculo">Masa muscular (kg)</label>
+              <input
+                id="wk-bio-musculo"
+                inputMode="decimal"
+                autoComplete="off"
+                value={bioMusculo}
+                onChange={(e) => setBioMusculo(e.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="wk-bio-agua">Agua corporal (%)</label>
+              <input
+                id="wk-bio-agua"
+                inputMode="decimal"
+                autoComplete="off"
+                value={bioAgua}
+                onChange={(e) => setBioAgua(e.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="wk-bio-hueso">Masa ósea (kg)</label>
+              <input
+                id="wk-bio-hueso"
+                inputMode="decimal"
+                autoComplete="off"
+                value={bioHueso}
+                onChange={(e) => setBioHueso(e.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="wk-bio-visceral">Grasa visceral (índice)</label>
+              <input
+                id="wk-bio-visceral"
+                inputMode="decimal"
+                autoComplete="off"
+                value={bioVisceral}
+                onChange={(e) => setBioVisceral(e.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="wk-bio-tmb">TMB (kcal)</label>
+              <input
+                id="wk-bio-tmb"
+                inputMode="numeric"
+                autoComplete="off"
+                value={bioTmb}
+                onChange={(e) => setBioTmb(e.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="wk-bio-edad">Edad metabólica (años)</label>
+              <input
+                id="wk-bio-edad"
+                inputMode="numeric"
+                autoComplete="off"
+                value={bioEdadMet}
+                onChange={(e) => setBioEdadMet(e.target.value)}
+              />
+            </div>
           </div>
-          <div>
-            <label>SENTADILLA 5×5 (kg)</label>
-            <input value={sent} onChange={(e) => setSent(e.target.value)} required />
+        </fieldset>
+
+        <fieldset className="form-section">
+          <legend className="form-section-title">Fuerza (kg en barra)</legend>
+          <div className="form-grid form-grid--lifts">
+            <div>
+              <label htmlFor="wk-sent">Sentadilla 5×5</label>
+              <input
+                id="wk-sent"
+                inputMode="decimal"
+                autoComplete="off"
+                value={sent}
+                onChange={(e) => setSent(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="wk-banca">Banca 5×5</label>
+              <input
+                id="wk-banca"
+                inputMode="decimal"
+                autoComplete="off"
+                value={banca}
+                onChange={(e) => setBanca(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="wk-pm">Peso muerto 1×5</label>
+              <input
+                id="wk-pm"
+                inputMode="decimal"
+                autoComplete="off"
+                value={pm}
+                onChange={(e) => setPm(e.target.value)}
+                required
+              />
+            </div>
           </div>
-          <div>
-            <label>BANCA 5×5 (kg)</label>
-            <input value={banca} onChange={(e) => setBanca(e.target.value)} required />
+        </fieldset>
+
+        <fieldset className="form-section">
+          <legend className="form-section-title">Medidas y cardio</legend>
+          <div className="form-grid">
+            <div>
+              <label htmlFor="wk-cintura">Cintura (cm)</label>
+              <input
+                id="wk-cintura"
+                inputMode="decimal"
+                autoComplete="off"
+                value={cintura}
+                onChange={(e) => setCintura(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="wk-brazo">Brazo flex (cm)</label>
+              <input
+                id="wk-brazo"
+                inputMode="decimal"
+                autoComplete="off"
+                value={brazo}
+                onChange={(e) => setBrazo(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="wk-pecho">Pecho (cm)</label>
+              <input
+                id="wk-pecho"
+                inputMode="decimal"
+                autoComplete="off"
+                value={pecho}
+                onChange={(e) => setPecho(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="wk-cardio">Cardio (min)</label>
+              <input
+                id="wk-cardio"
+                inputMode="numeric"
+                autoComplete="off"
+                value={cardio}
+                onChange={(e) => setCardio(e.target.value)}
+                required
+              />
+            </div>
           </div>
-          <div>
-            <label>PESO MUERTO 1×5 (kg)</label>
-            <input value={pm} onChange={(e) => setPm(e.target.value)} required />
+        </fieldset>
+
+        <fieldset className="form-section">
+          <legend className="form-section-title">Notas</legend>
+          <textarea
+            id="wk-notas"
+            value={notas}
+            onChange={(e) => setNotas(e.target.value)}
+            placeholder="Opcional"
+            aria-label="Notas de la semana"
+          />
+        </fieldset>
+
+        <fieldset className="form-section">
+          <legend className="form-section-title">Fallos en el último día de cada lift</legend>
+          <div className="checkbox-list">
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={falloSent}
+                onChange={(e) => setFalloSent(e.target.checked)}
+              />
+              <span className="checkbox-label-text">Fallo sentadilla (esta semana)</span>
+            </label>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={falloBanca}
+                onChange={(e) => setFalloBanca(e.target.checked)}
+              />
+              <span className="checkbox-label-text">Fallo banca</span>
+            </label>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={falloPm}
+                onChange={(e) => setFalloPm(e.target.checked)}
+              />
+              <span className="checkbox-label-text">Fallo peso muerto</span>
+            </label>
           </div>
-          <div>
-            <label>CINTURA (cm)</label>
-            <input value={cintura} onChange={(e) => setCintura(e.target.value)} required />
-          </div>
-          <div>
-            <label>BRAZO_FLEX (cm)</label>
-            <input value={brazo} onChange={(e) => setBrazo(e.target.value)} required />
-          </div>
-          <div>
-            <label>PECHO (cm)</label>
-            <input value={pecho} onChange={(e) => setPecho(e.target.value)} required />
-          </div>
-          <div>
-            <label>CARDIO_MIN</label>
-            <input value={cardio} onChange={(e) => setCardio(e.target.value)} required />
-          </div>
-        </div>
-        <div>
-          <label>NOTAS</label>
-          <textarea value={notas} onChange={(e) => setNotas(e.target.value)} />
-        </div>
-        <div className="grid grid-2">
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={falloSent}
-              onChange={(e) => setFalloSent(e.target.checked)}
-            />
-            Fallo sentadilla (esta semana)
-          </label>
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={falloBanca}
-              onChange={(e) => setFalloBanca(e.target.checked)}
-            />
-            Fallo banca
-          </label>
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={falloPm}
-              onChange={(e) => setFalloPm(e.target.checked)}
-            />
-            Fallo peso muerto
-          </label>
-        </div>
+        </fieldset>
+
         <button type="submit" disabled={!ready}>
           Guardar semana y actualizar macros
         </button>
