@@ -1,0 +1,226 @@
+import type { SettingsRow, WeekRow } from "./db";
+import { asciiStrengthBlock, asciiWeightChart } from "./charts";
+
+export type Alert = {
+  level: "roja" | "amarilla" | "info";
+  text: string;
+  action: string;
+};
+
+export type BearAnalysis = {
+  summaryLines: string[];
+  weightChart: string;
+  strengthChart: string;
+  deltaLine: string;
+  kcalLine: string;
+  alerts: Alert[];
+  coachOrder: string;
+  suggestedTargets: {
+    kcal: number;
+    protein_g: number;
+    fat_g: number;
+    carb_g: number;
+  };
+};
+
+const WEEKS_BULK = 13;
+
+function weeksSinceStart(programStartIso: string): number {
+  const start = new Date(programStartIso + "T12:00:00");
+  const now = new Date();
+  const diff = (now.getTime() - start.getTime()) / (7 * 24 * 3600 * 1000);
+  return Math.max(0, Math.floor(diff));
+}
+
+export function targetWeeklyGainKg(programStartIso: string): number {
+  return weeksSinceStart(programStartIso) < WEEKS_BULK ? 0.5 : 0.3;
+}
+
+function lastNDeltas(weeks: WeekRow[], n: number): number[] {
+  if (weeks.length < 2) return [];
+  const deltas: number[] = [];
+  for (let i = weeks.length - 1; i > 0 && deltas.length < n; i--) {
+    deltas.push(weeks[i]!.peso - weeks[i - 1]!.peso);
+  }
+  return deltas;
+}
+
+/** Rolling average weekly gain over last `span` transitions (default 4). */
+function avgWeeklyGain(weeks: WeekRow[], span = 4): number | null {
+  if (weeks.length < 2) return null;
+  const deltas: number[] = [];
+  for (let i = 1; i < weeks.length; i++) {
+    deltas.push(weeks[i]!.peso - weeks[i - 1]!.peso);
+  }
+  const slice = deltas.slice(-span);
+  if (slice.length === 0) return null;
+  return slice.reduce((a, b) => a + b, 0) / slice.length;
+}
+
+export function analyzeBearMode(
+  weeks: WeekRow[],
+  settings: SettingsRow,
+  opts?: { applyAdjustments?: boolean }
+): BearAnalysis {
+  const apply = opts?.applyAdjustments !== false;
+  const last = weeks[weeks.length - 1];
+  const prev = weeks.length >= 2 ? weeks[weeks.length - 2] : null;
+  const meta = targetWeeklyGainKg(settings.program_start_iso);
+  const avg = avgWeeklyGain(weeks, 4);
+
+  const pesos8 = weeks.slice(-8).map((w) => w.peso);
+  const weightChart = asciiWeightChart(pesos8);
+
+  const take4 = <T,>(arr: T[]) => (arr.length <= 4 ? arr : arr.slice(-4));
+  const s4 = take4(weeks.map((w) => w.sentadilla));
+  const b4 = take4(weeks.map((w) => w.banca));
+  const p4 = take4(weeks.map((w) => w.pm));
+  const strengthChart = asciiStrengthBlock(s4, b4, p4);
+
+  let kcal = settings.base_kcal;
+  let p = settings.protein_g;
+  let g = settings.fat_g;
+  let c = settings.carb_g;
+
+  const alerts: Alert[] = [];
+
+  if (last && last.sueno_media < 6.5) {
+    alerts.push({
+      level: "roja",
+      text: `Sueño medio ${last.sueno_media.toFixed(1).replace(".", ",")} h (< 6,5 h).`,
+      action: "Suspende PRs y prioriza dormir 7–8 h antes de subir cargas.",
+    });
+  }
+
+  if (last && last.cardio_min > 120) {
+    alerts.push({
+      level: "amarilla",
+      text: `Cardio ${last.cardio_min} min/semana (> 120).`,
+      action: "Quita 100 kcal del objetivo diario esta semana.",
+    });
+    if (apply) kcal -= 100;
+  }
+
+  const deltas2 = lastNDeltas(weeks, 2);
+  if (deltas2.length >= 2 && deltas2[0]! < 0.2 && deltas2[1]! < 0.2) {
+    alerts.push({
+      level: "info",
+      text: "Ganancia < 0,2 kg/semana dos semanas seguidas.",
+      action: "+200 kcal; +50 g carbohidratos.",
+    });
+    if (apply) {
+      kcal += 200;
+      c += 50;
+    }
+  }
+
+  if (prev && last) {
+    const dw = last.peso - prev.peso;
+    const dc = last.cintura - prev.cintura;
+    if (dw > 1 && dc > 1.5) {
+      alerts.push({
+        level: "info",
+        text: `Subida fuerte de peso (${dw.toFixed(1).replace(".", ",")} kg) y cintura (+${dc
+          .toFixed(1)
+          .replace(".", ",")} cm).`,
+        action: "–200 kcal; –25 g grasa.",
+      });
+      if (apply) {
+        kcal -= 200;
+        g = Math.max(0, g - 25);
+      }
+    }
+  }
+
+  const deloadParts: string[] = [];
+  if (weeks.length >= 2) {
+    const a = weeks[weeks.length - 2]!;
+    const b = weeks[weeks.length - 1]!;
+    if (a.fallo_sent && b.fallo_sent)
+      deloadParts.push("sentadilla");
+    if (a.fallo_banca && b.fallo_banca) deloadParts.push("banca");
+    if (a.fallo_pm && b.fallo_pm) deloadParts.push("peso muerto");
+  }
+  if (deloadParts.length) {
+    alerts.push({
+      level: "info",
+      text: `Mismo ejercicio marcado como fallo 2 semanas: ${deloadParts.join(", ")}.`,
+      action: "Deload 10 % en esos movimientos el próximo entreno.",
+    });
+  }
+
+  alerts.sort((x, y) => {
+    const order = { roja: 0, amarilla: 1, info: 2 };
+    return order[x.level] - order[y.level];
+  });
+  while (alerts.length > 3) alerts.pop();
+
+  let deltaLine: string;
+  if (avg == null) {
+    deltaLine = "Delta meta: (necesitas al menos 2 semanas de peso)";
+  } else {
+    const diff = avg - meta;
+    const tag =
+      Math.abs(diff) <= 0.12
+        ? "inside window"
+        : diff < 0
+          ? "por debajo de meta"
+          : "por encima de meta";
+    deltaLine = `Delta meta: ${avg >= 0 ? "+" : ""}${avg.toFixed(2).replace(".", ",")} kg/semana (obj. +${meta.toFixed(1).replace(".", ",")}) — ${tag}`;
+  }
+
+  const weekLabel = last ? last.week_index : 0;
+  const vsPrev =
+    prev && last
+      ? `${last.peso >= prev.peso ? "+" : ""}${(last.peso - prev.peso).toFixed(1).replace(".", ",")} vs sem-${prev.week_index}`
+      : "—";
+
+  const totalGain =
+    weeks.length >= 2
+      ? last!.peso - weeks[0]!.peso
+      : 0;
+  const weeksSpan = Math.max(1, weeks.length - 1);
+  const trendPerWeek = weeks.length >= 2 ? totalGain / weeksSpan : 0;
+
+  const summaryLines = [
+    last
+      ? `SEMANA ${weekLabel} – BEAR-MODE TRACKER`
+      : "Sin registros aún.",
+    last
+      ? `Peso: ${last.peso.toFixed(1).replace(".", ",")} kg (${vsPrev}) │ Tendencia global: ${weeksSpan} sem ${totalGain >= 0 ? "+" : ""}${totalGain.toFixed(1).replace(".", ",")} kg (${trendPerWeek.toFixed(2).replace(".", ",")} kg/semana)`
+      : "",
+    last
+      ? `Sueño: ${last.sueno_media.toFixed(1).replace(".", ",")} h │ Fuerza: Sent ${last.sentadilla} kg, Banca ${last.banca} kg, PM ${last.pm} kg`
+      : "",
+  ].filter(Boolean);
+
+  const kcalLine = `Nuevas kcal: ${Math.round(kcal)} kcal │ P ${Math.round(p)} g │ G ${Math.round(g)} g │ C ${Math.round(c)} g`;
+
+  let coachOrder: string;
+  if (deloadParts.length) {
+    coachOrder = `Deload 10 % en ${deloadParts.join(", ")} en el próximo entreno; no subas cargas hasta completar series con técnica limpia.`;
+  } else if (last) {
+    const bump = (x: number) => (x % 2.5 === 0 || x % 1 === 0 ? 2.5 : 2.5);
+    const nextSent = last.sentadilla + bump(last.sentadilla);
+    const nextBench = last.banca + 2.5;
+    coachOrder = `Semana ${weekLabel + 1}: intenta ${nextSent.toFixed(1).replace(".", ",")} kg sentadilla 5×5; si completas con margen, sube banca hacia ${nextBench.toFixed(1).replace(".", ",")} kg 5×5.`;
+  } else {
+    coachOrder = "Registra la primera semana para recibir órdenes de progresión.";
+  }
+
+  return {
+    summaryLines,
+    weightChart,
+    strengthChart,
+    deltaLine,
+    kcalLine,
+    alerts,
+    coachOrder,
+    suggestedTargets: {
+      kcal: Math.round(kcal),
+      protein_g: Math.round(p),
+      fat_g: Math.round(g),
+      carb_g: Math.round(c),
+    },
+  };
+}

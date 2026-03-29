@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/lib/bearmode.ts","./src/lib/charts.ts","./src/lib/db.ts"],"errors":true,"version":"5.7.3"}
