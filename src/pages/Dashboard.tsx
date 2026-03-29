@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import { BearChartsPanel } from "../components/FitnessCharts";
+import { demoLink } from "../lib/demoMode";
 import { targetWeeklyGainKg, weeksSinceProgramStart } from "../lib/bearMode";
 import { useAppData, useBearAnalysis } from "../context/AppDataContext";
 
@@ -107,16 +109,10 @@ export default function Dashboard() {
 
           <section className="section-block">
             <h2 className="section-heading">Gráficas</h2>
-            <div className="charts-row">
-              <div>
-                <h3 className="chart-title">Peso (8 sem)</h3>
-                <pre className="chart">{analysis.weightChart}</pre>
-              </div>
-              <div>
-                <h3 className="chart-title">Fuerza (3 ejes)</h3>
-                <pre className="chart">{analysis.strengthChart}</pre>
-              </div>
-            </div>
+            <BearChartsPanel
+              series={analysis.chartSeries}
+              asciiFallback={{ weight: analysis.weightChart, strength: analysis.strengthChart }}
+            />
           </section>
         </>
       )}
@@ -124,18 +120,18 @@ export default function Dashboard() {
       {!last && (
         <p className="muted section-block">
           Aún no hay semanas.{" "}
-          <Link to="/log">Registra la primera semana</Link> para ver métricas y gráficas.
+          <Link to={demoLink("/log")}>Registra la primera semana</Link> para ver métricas y gráficas.
         </p>
       )}
 
       <div className="cta-row">
-        <Link to="/workout" className="button-link">
+        <Link to={demoLink("/workout")} className="button-link">
           Ver próximo entreno
         </Link>
-        <Link to="/log" className="button-link secondary">
+        <Link to={demoLink("/log")} className="button-link secondary">
           Registrar domingo
         </Link>
-        <Link to="/bear" className="button-link ghost">
+        <Link to={demoLink("/bear")} className="button-link ghost">
           Camino Bear
         </Link>
       </div>

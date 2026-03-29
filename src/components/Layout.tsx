@@ -1,11 +1,21 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { isDemoMode } from "../lib/demoMode";
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   "nav-link" + (isActive ? " nav-link-active" : "");
 
 export default function Layout() {
+  const { search } = useLocation();
+  const demo = isDemoMode();
+
   return (
     <div className="app-shell">
+      {demo && (
+        <div className="demo-banner" role="status">
+          <strong>Modo demo</strong> — datos de ejemplo en SQLite aparte (no toca tu base
+          normal). URL: <code className="demo-banner-code">?demo=1</code>
+        </div>
+      )}
       <header className="app-header">
         <div className="brand">
           <span className="brand-mark" aria-hidden>
@@ -17,16 +27,16 @@ export default function Layout() {
           </div>
         </div>
         <nav className="app-nav" aria-label="Principal">
-          <NavLink to="/" end className={linkClass}>
+          <NavLink to={{ pathname: "/", search }} end className={linkClass}>
             Panel
           </NavLink>
-          <NavLink to="/workout" className={linkClass}>
+          <NavLink to={{ pathname: "/workout", search }} className={linkClass}>
             Próximo entreno
           </NavLink>
-          <NavLink to="/log" className={linkClass}>
+          <NavLink to={{ pathname: "/log", search }} className={linkClass}>
             Registro semanal
           </NavLink>
-          <NavLink to="/bear" className={linkClass}>
+          <NavLink to={{ pathname: "/bear", search }} className={linkClass}>
             Camino Bear
           </NavLink>
         </nav>

@@ -7,10 +7,42 @@ export type Alert = {
   action: string;
 };
 
+/** Last up to 8 weeks, aligned by `week_index` (for Recharts). */
+export type BearChartSeries = {
+  weight: { week: number; kg: number }[];
+  strength: { week: number; sent: number; banca: number; pm: number }[];
+  sleep: { week: number; h: number }[];
+  cardio: { week: number; min: number }[];
+  /** Delta vs previous week; empty if fewer than 2 weeks in window. */
+  weeklyDeltaKg: { week: number; kg: number }[];
+};
+
+export function buildBearChartSeries(weeks: WeekRow[]): BearChartSeries {
+  const w8 = weeks.slice(-8);
+  const weight = w8.map((w) => ({ week: w.week_index, kg: w.peso }));
+  const strength = w8.map((w) => ({
+    week: w.week_index,
+    sent: w.sentadilla,
+    banca: w.banca,
+    pm: w.pm,
+  }));
+  const sleep = w8.map((w) => ({ week: w.week_index, h: w.sueno_media }));
+  const cardio = w8.map((w) => ({ week: w.week_index, min: w.cardio_min }));
+  const weeklyDeltaKg: { week: number; kg: number }[] = [];
+  for (let i = 1; i < w8.length; i++) {
+    weeklyDeltaKg.push({
+      week: w8[i]!.week_index,
+      kg: w8[i]!.peso - w8[i - 1]!.peso,
+    });
+  }
+  return { weight, strength, sleep, cardio, weeklyDeltaKg };
+}
+
 export type BearAnalysis = {
   summaryLines: string[];
   weightChart: string;
   strengthChart: string;
+  chartSeries: BearChartSeries;
   deltaLine: string;
   kcalLine: string;
   alerts: Alert[];
@@ -77,6 +109,7 @@ export function analyzeBearMode(
 
   const pesos8 = weeks.slice(-8).map((w) => w.peso);
   const weightChart = asciiWeightChart(pesos8);
+  const chartSeries = buildBearChartSeries(weeks);
 
   const take4 = <T,>(arr: T[]) => (arr.length <= 4 ? arr : arr.slice(-4));
   const s4 = take4(weeks.map((w) => w.sentadilla));
@@ -230,6 +263,7 @@ export function analyzeBearMode(
     summaryLines,
     weightChart,
     strengthChart,
+    chartSeries,
     deltaLine,
     kcalLine,
     alerts,

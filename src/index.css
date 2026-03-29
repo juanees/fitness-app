@@ -28,6 +28,22 @@ body {
   flex-direction: column;
 }
 
+.demo-banner {
+  padding: 0.5rem 1.25rem;
+  font-size: 0.78rem;
+  color: #c4b8a8;
+  background: linear-gradient(90deg, #2a2218 0%, #1e1a14 100%);
+  border-bottom: 1px solid #4a3d2a;
+}
+
+.demo-banner-code {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  background: #121418;
+  color: #e8c48a;
+}
+
 .app-header {
   position: sticky;
   top: 0;
@@ -190,6 +206,62 @@ body {
   .charts-row {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+.charts-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.charts-row-pair {
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .charts-row-pair {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.chart-block {
+  min-width: 0;
+}
+
+.chart-block-wide {
+  grid-column: 1 / -1;
+}
+
+.chart-canvas {
+  width: 100%;
+  min-height: 200px;
+  margin-top: 0.35rem;
+}
+
+.chart-canvas .recharts-responsive-container {
+  font-family: inherit;
+}
+
+.chart-empty {
+  margin: 0.5rem 0 0;
+  font-size: 0.88rem;
+}
+
+.ascii-charts-fallback {
+  margin-top: 0.25rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid #2c3038;
+}
+
+.ascii-charts-fallback summary {
+  cursor: pointer;
+  font-size: 0.8rem;
+  color: #8a8580;
+  user-select: none;
+}
+
+.ascii-charts-fallback summary:hover {
+  color: #c4bdb4;
 }
 
 .chart-title {

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { demoLink } from "../lib/demoMode";
+import { BearChartsPanel } from "../components/FitnessCharts";
 import { analyzeBearMode } from "../lib/bearMode";
 import { useAppData } from "../context/AppDataContext";
 import {
@@ -241,7 +243,7 @@ export default function LogWeek() {
       <h1 className="page-title">Registro semanal</h1>
       <p className="muted intro">
         Entrada tipo domingo. Los datos viven en SQLite del navegador (localStorage).{" "}
-        <Link to="/">Volver al panel</Link>.
+        <Link to={demoLink("/")}>Volver al panel</Link>.
       </p>
 
       <h2>Programa</h2>
@@ -520,19 +522,19 @@ export default function LogWeek() {
           <h2>1. Resumen semanal</h2>
           <div className="panel out">{display.summaryLines.join("\n")}</div>
 
-          <h2>2. Gráfica peso (últimas 8 semanas)</h2>
-          <pre className="chart">{display.weightChart}</pre>
+          <h2>2. Gráficas (peso, fuerza, sueño, cardio, delta)</h2>
+          <BearChartsPanel
+            series={display.chartSeries}
+            asciiFallback={{ weight: display.weightChart, strength: display.strengthChart }}
+          />
 
-          <h2>3. Gráfica fuerza (3 ejes)</h2>
-          <pre className="chart">{display.strengthChart}</pre>
-
-          <h2>4. Delta velocidad ganancia vs meta</h2>
+          <h2>3. Delta velocidad ganancia vs meta</h2>
           <div className="panel out">{display.deltaLine}</div>
 
-          <h2>5. NUEVAS kcal y macros (vista / tras guardar se aplican)</h2>
+          <h2>4. NUEVAS kcal y macros (vista / tras guardar se aplican)</h2>
           <div className="panel out">{display.kcalLine}</div>
 
-          <h2>6. Alertas (0–3)</h2>
+          <h2>5. Alertas (0–3)</h2>
           <div className="panel out">
             {display.alerts.length === 0
               ? "0"
@@ -552,7 +554,7 @@ export default function LogWeek() {
                 ))}
           </div>
 
-          <h2>7. Orden del coach</h2>
+          <h2>6. Orden del coach</h2>
           <div className="panel out">{display.coachOrder}</div>
         </section>
       )}

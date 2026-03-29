@@ -1,7 +1,6 @@
 import type { Database } from "sql.js";
 import sqlWasmUrl from "sql.js/dist/sql-wasm.wasm?url";
-
-const STORAGE_KEY = "fitness-app-sqlite-v1";
+import { getStorageKey, isDemoMode } from "./demoMode";
 
 async function loadSqlJs() {
   const mod = await import("sql.js");
@@ -21,11 +20,20 @@ export async function getDb(): Promise<Database> {
     dbPromise = (async () => {
       const initSqlJs = await loadSqlJs();
       const SQL = await initSqlJs({ locateFile: () => sqlWasmUrl });
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(getStorageKey());
       const db = raw
         ? new SQL.Database(Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)))
         : new SQL.Database();
       migrate(db);
+      if (isDemoMode()) {
+        const c = db.exec("SELECT COUNT(*) AS c FROM weeks");
+        const n = Number(c[0]?.values[0]?.[0] ?? 0);
+        if (n === 0) {
+          const { seedDemoDatabase } = await import("./demo.js");
+          seedDemoDatabase(db);
+          persistDb(db);
+        }
+      }
       return db;
     })();
   }
@@ -99,7 +107,7 @@ export function persistDb(db: Database): void {
   const data = db.export();
   let binary = "";
   for (let i = 0; i < data.length; i++) binary += String.fromCharCode(data[i]!);
-  localStorage.setItem(STORAGE_KEY, btoa(binary));
+  localStorage.setItem(getStorageKey(), btoa(binary));
 }
 
 export type SettingsRow = {
