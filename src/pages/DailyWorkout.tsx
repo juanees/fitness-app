@@ -57,6 +57,143 @@ function formatKgInput(n: number): string {
   return n.toFixed(1).replace(".", ",");
 }
 
+const REST_PRESETS_SEC = [180, 240, 300] as const;
+
+function formatMmSs(totalSec: number): string {
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function signalRestComplete(): void {
+  try {
+    if (typeof navigator !== "undefined" && navigator.vibrate) {
+      navigator.vibrate([100, 60, 100]);
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    const ctx = new AudioContext();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.value = 880;
+    o.connect(g);
+    g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.06, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    o.start(ctx.currentTime);
+    o.stop(ctx.currentTime + 0.25);
+    window.setTimeout(() => {
+      void ctx.close();
+    }, 400);
+  } catch {
+    /* ignore */
+  }
+}
+
+function RestTimer() {
+  const [durationSec, setDurationSec] = useState(180);
+  const [remainingSec, setRemainingSec] = useState<number | null>(null);
+  const [running, setRunning] = useState(false);
+
+  useEffect(() => {
+    if (!running) return;
+    const id = window.setInterval(() => {
+      setRemainingSec((prev) => {
+        if (prev === null || prev <= 0) return prev;
+        const next = prev - 1;
+        if (next === 0) {
+          setRunning(false);
+          signalRestComplete();
+        }
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [running]);
+
+  const idle = remainingSec === null;
+  const done = remainingSec === 0 && !running;
+  const displaySec = remainingSec === null ? durationSec : remainingSec;
+
+  return (
+    <section className="card rest-timer-card" aria-label="Temporizador de descanso">
+      <h2 className="section-heading">Descanso entre series</h2>
+      <p className="muted flat" style={{ fontSize: "0.88rem" }}>
+        3–5 min en 5×5. Elige tiempo e inicia al terminar una serie.
+      </p>
+      <div className="rest-timer-display" aria-live="polite">
+        {done ? "¡Listo!" : formatMmSs(Math.max(0, displaySec))}
+      </div>
+      <div className="rest-timer-presets">
+        {REST_PRESETS_SEC.map((sec) => (
+          <button
+            key={sec}
+            type="button"
+            className="button-link secondary rest-timer-preset"
+            disabled={running}
+            onClick={() => {
+              setDurationSec(sec);
+              if (!running && remainingSec !== null) {
+                setRemainingSec(sec);
+              }
+            }}
+          >
+            {sec / 60} min
+          </button>
+        ))}
+      </div>
+      <div className="rest-timer-actions cta-row" style={{ marginTop: "0.5rem" }}>
+        {idle ? (
+          <button
+            type="button"
+            className="button-link"
+            onClick={() => {
+              setRemainingSec(durationSec);
+              setRunning(true);
+            }}
+          >
+            Iniciar
+          </button>
+        ) : done ? (
+          <button
+            type="button"
+            className="button-link"
+            onClick={() => {
+              setRemainingSec(null);
+              setRunning(false);
+            }}
+          >
+            Nuevo descanso
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="button-link"
+              onClick={() => setRunning((r) => !r)}
+            >
+              {running ? "Pausa" : "Continuar"}
+            </button>
+            <button
+              type="button"
+              className="button-link secondary"
+              onClick={() => {
+                setRemainingSec(null);
+                setRunning(false);
+              }}
+            >
+              Reiniciar
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function DailyWorkout() {
   const { ready, weeks, refresh } = useAppData();
   const analysis = useBearAnalysis(false);
@@ -264,6 +401,8 @@ export default function DailyWorkout() {
           ))}
         </ol>
       </section>
+
+      <RestTimer />
 
       {sleepAlert && (
         <section className="panel alert-strip">

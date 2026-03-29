@@ -412,6 +412,40 @@ a.button-link.ghost,
   text-transform: uppercase;
 }
 
+.rest-timer-card {
+  margin-top: 1.25rem;
+}
+
+.rest-timer-display {
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+  margin: 0.65rem 0 0.85rem;
+  color: #e8c48a;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rest-timer-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+.rest-timer-preset {
+  font-size: 0.82rem !important;
+  padding: 0.45rem 0.75rem !important;
+}
+
+.rest-timer-actions {
+  justify-content: center;
+}
+
 .daily-log-card {
   margin-top: 1.25rem;
 }
