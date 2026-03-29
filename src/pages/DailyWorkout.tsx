@@ -31,6 +31,14 @@ function formatLongDate(d: Date): string {
   });
 }
 
+function formatShortDate(d: Date): string {
+  return d.toLocaleDateString("es-ES", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+}
+
 function parseOptNum(s: string): number | null {
   const t = s.replace(",", ".").trim();
   if (t === "") return null;
@@ -52,9 +60,20 @@ function formatKgInput(n: number): string {
 export default function DailyWorkout() {
   const { ready, weeks, refresh } = useAppData();
   const analysis = useBearAnalysis(false);
-  const today = useMemo(() => new Date(), []);
-  const todayIso = todayIsoLocal(today);
-  const dowSession = sessionForWeekday(today.getDay());
+  const [selectedDateIso, setSelectedDateIso] = useState(() => todayIsoLocal());
+
+  const workoutDate = useMemo(() => {
+    const parts = selectedDateIso.split("-").map(Number);
+    const y = parts[0];
+    const m = parts[1];
+    const d = parts[2];
+    if (!y || !m || !d) return new Date();
+    return new Date(y, m - 1, d, 12, 0, 0, 0);
+  }, [selectedDateIso]);
+
+  const todayIso = todayIsoLocal(new Date());
+  const isSelectedToday = selectedDateIso === todayIso;
+  const dowSession = sessionForWeekday(workoutDate.getDay());
 
   const mergedLast = analysis?.mergedLastWeek ?? null;
   const sessionPlan = useMemo(() => {
@@ -73,7 +92,7 @@ export default function DailyWorkout() {
   const loadForm = useCallback(async () => {
     if (!sessionPlan || !dowSession) return;
     const db = await getDb();
-    const log = loadDailyWorkoutLog(db, todayIso);
+    const log = loadDailyWorkoutLog(db, selectedDateIso);
     const next: Record<"sentadilla" | "banca" | "pm", string> = {
       sentadilla: "",
       banca: "",
@@ -88,7 +107,7 @@ export default function DailyWorkout() {
     setWeights(next);
     setNotas(log?.notas ?? "");
     setSaveStatus("idle");
-  }, [sessionPlan, dowSession, todayIso]);
+  }, [sessionPlan, dowSession, selectedDateIso]);
 
   useEffect(() => {
     void loadForm();
@@ -100,7 +119,7 @@ export default function DailyWorkout() {
     setSaveStatus("idle");
     try {
       const row: DailyWorkoutLogRow = {
-        date_iso: todayIso,
+        date_iso: selectedDateIso,
         session: dowSession,
         sentadilla: null,
         banca: null,
@@ -139,13 +158,41 @@ export default function DailyWorkout() {
   }
 
   if (!dowSession || !sessionPlan) {
-    const slot = nextTrainingSlot(today);
+    const slot = nextTrainingSlot(workoutDate);
     return (
       <div className="page-next">
         <h1 className="page-title">Entreno diario</h1>
+        <section className="card daily-date-card">
+          <label className="daily-date-label" htmlFor="daily-workout-date">
+            Fecha del entreno
+          </label>
+          <input
+            id="daily-workout-date"
+            className="daily-date-input"
+            type="date"
+            value={selectedDateIso}
+            max={todayIso}
+            onChange={(e) => setSelectedDateIso(e.target.value)}
+          />
+          {!isSelectedToday ? (
+            <p className="muted flat" style={{ fontSize: "0.88rem", margin: "0.5rem 0 0" }}>
+              Estás anotando un entreno que olvidaste registrar. Elige un lunes, miércoles o viernes.
+            </p>
+          ) : null}
+        </section>
         <p className="muted intro">
-          Hoy no es día de gimnasio en el calendario <strong>lun · mié · vie</strong>. Descansa o
-          movilidad suave.
+          {isSelectedToday ? (
+            <>
+              Hoy no es día de gimnasio en el calendario <strong>lun · mié · vie</strong>. Descansa o
+              movilidad suave.
+            </>
+          ) : (
+            <>
+              El <strong>{formatLongDate(workoutDate)}</strong> no es día de gimnasio (
+              <strong>lun · mié · vie</strong>). Cambia la fecha si quieres registrar un entreno
+              pasado.
+            </>
+          )}
         </p>
         <section className="card session-card">
           <p className="session-when">
@@ -171,14 +218,37 @@ export default function DailyWorkout() {
   return (
     <div className="page-next">
       <h1 className="page-title">Entreno diario</h1>
+      <section className="card daily-date-card">
+        <label className="daily-date-label" htmlFor="daily-workout-date">
+          Fecha del entreno
+        </label>
+        <input
+          id="daily-workout-date"
+          className="daily-date-input"
+          type="date"
+          value={selectedDateIso}
+          max={todayIso}
+          onChange={(e) => setSelectedDateIso(e.target.value)}
+        />
+        {!isSelectedToday ? (
+          <p className="muted flat" style={{ fontSize: "0.88rem", margin: "0.5rem 0 0" }}>
+            Registrando un día pasado — se guardará con esa fecha.
+          </p>
+        ) : null}
+      </section>
       <p className="muted intro">
-        Plan de <strong>{formatLongDate(today)}</strong>: misma lógica que el calendario A · B · C.
-        Anota los kilos que usaste en la barra al terminar.
+        Plan de <strong>{formatLongDate(workoutDate)}</strong>: misma lógica que el calendario A · B
+        · C. Anota los kilos que usaste en la barra al terminar.
       </p>
 
       <section className="card session-card">
         <p className="session-when">
-          <span className="pill pill-today">Hoy</span> · sesión {dowSession}
+          {isSelectedToday ? (
+            <span className="pill pill-today">Hoy</span>
+          ) : (
+            <span className="pill pill-past-day">{formatShortDate(workoutDate)}</span>
+          )}{" "}
+          · sesión {dowSession}
         </p>
         <h2 className="session-title">{sessionPlan.title}</h2>
         <ol className="lift-list">
@@ -243,7 +313,7 @@ export default function DailyWorkout() {
           </div>
           <div className="cta-row" style={{ marginTop: "0.5rem" }}>
             <button type="submit" className="button-link">
-              Guardar registro del día
+              {isSelectedToday ? "Guardar registro del día" : "Guardar registro de esta fecha"}
             </button>
           </div>
           {saveStatus === "saved" && (

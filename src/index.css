@@ -343,6 +343,28 @@ a.button-link.ghost,
   color: #a3d9a4;
 }
 
+.pill-past-day {
+  background: #3a3528;
+  color: #e6c35c;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.daily-date-card {
+  margin-bottom: 0.75rem;
+}
+
+.daily-date-label {
+  display: block;
+  font-size: 0.78rem;
+  color: #8a8580;
+  margin-bottom: 0.35rem;
+}
+
+.daily-date-input {
+  max-width: 12rem;
+}
+
 .lift-list {
   margin: 0;
   padding-left: 1.1rem;
