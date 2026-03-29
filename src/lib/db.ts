@@ -36,7 +36,7 @@ function migrate(db: Database): void {
   db.run(`
     CREATE TABLE IF NOT EXISTS settings (
       id INTEGER PRIMARY KEY CHECK (id = 1),
-      program_start_iso TEXT NOT NULL DEFAULT (date('now')),
+      program_start_iso TEXT NOT NULL DEFAULT (date('now', '-7 days')),
       base_kcal INTEGER NOT NULL DEFAULT 2750,
       protein_g INTEGER NOT NULL DEFAULT 150,
       fat_g INTEGER NOT NULL DEFAULT 75,
@@ -65,7 +65,7 @@ function migrate(db: Database): void {
   `);
   const settingsCount = db.exec("SELECT COUNT(*) AS c FROM settings")[0]?.values[0]?.[0];
   if (settingsCount === 0) {
-    db.run("INSERT INTO settings (id) VALUES (1)");
+    db.run("INSERT INTO settings (id, program_start_iso) VALUES (1, date('now', '-7 days'))");
   }
   ensureWeekBioColumns(db);
 }

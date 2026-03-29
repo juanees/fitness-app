@@ -32,10 +32,19 @@ function nextWeekIndexSync(w: WeekRow[]): number {
   return Math.max(...w.map((x) => x.week_index)) + 1;
 }
 
+function isoDateDaysAgo(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 export default function LogWeek() {
   const { ready, weeks, settings, refresh } = useAppData();
 
-  const [programStart, setProgramStart] = useState("");
+  const [programStart, setProgramStart] = useState(() => isoDateDaysAgo(7));
   const [peso, setPeso] = useState("");
   const [sueno, setSueno] = useState("");
   const [sent, setSent] = useState("");
