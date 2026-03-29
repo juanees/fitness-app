@@ -1,9 +1,70 @@
 import type { Database } from "sql.js";
-import { insertWeek, type SettingsRow, type WeekRow } from "./db";
+import {
+  insertWeek,
+  loadAllWeeks,
+  upsertDailyWorkoutLog,
+  type DailyWorkoutLogRow,
+  type SettingsRow,
+  type WeekRow,
+} from "./db";
+import { workingWeight } from "./nextWorkout";
 
 export { demoSearchSuffix, isDemoMode } from "./demoMode";
 
 type WeekInsert = Omit<WeekRow, "id">;
+
+/** Lun · mié · vie — alineado con `sessionForWeekday` (A / B / C). */
+const DEMO_MWF_ISO: [string, string, string][] = [
+  ["2026-02-02", "2026-02-04", "2026-02-06"],
+  ["2026-02-09", "2026-02-11", "2026-02-13"],
+  ["2026-02-16", "2026-02-18", "2026-02-20"],
+  ["2026-02-23", "2026-02-25", "2026-02-27"],
+  ["2026-03-02", "2026-03-04", "2026-03-06"],
+  ["2026-03-09", "2026-03-11", "2026-03-13"],
+  ["2026-03-16", "2026-03-18", "2026-03-20"],
+  ["2026-03-23", "2026-03-25", "2026-03-27"],
+];
+
+/** Rellena `daily_workout_logs` desde las semanas ya guardadas (p. ej. demo antigua sin diarios). */
+export function seedDemoDailyLogsFromWeeks(db: Database): void {
+  const weeks = loadAllWeeks(db);
+  if (weeks.length === 0) return;
+  const inserts: WeekInsert[] = weeks.map((w) => {
+    const { id: _id, ...rest } = w;
+    return rest;
+  });
+  seedDemoDailyLogs(db, inserts);
+}
+
+function seedDemoDailyLogs(db: Database, weekRows: WeekInsert[]): void {
+  db.run("DELETE FROM daily_workout_logs");
+  for (let wi = 0; wi < weekRows.length; wi++) {
+    const r = weekRows[wi]!;
+    const mwf = DEMO_MWF_ISO[wi];
+    if (!mwf) continue;
+    const deloadSent = wi === weekRows.length - 1;
+    const sW = workingWeight(r.sentadilla, deloadSent);
+    const bW = workingWeight(r.banca, false);
+    const pW = workingWeight(r.pm, false);
+
+    const [mon, wed, fri] = mwf;
+    const logs: DailyWorkoutLogRow[] = [
+      { date_iso: mon, session: "A", sentadilla: sW, banca: bW, pm: null, notas: null },
+      { date_iso: wed, session: "B", pm: pW, sentadilla: sW, banca: null, notas: null },
+      {
+        date_iso: fri,
+        session: "C",
+        banca: bW,
+        pm: pW,
+        sentadilla: null,
+        notas: wi === weekRows.length - 1 ? "Demo: deload 10 % en sentadilla (2× fallo)." : null,
+      },
+    ];
+    for (const log of logs) {
+      upsertDailyWorkoutLog(db, log);
+    }
+  }
+}
 
 /** Rich fake history: charts (8 semanas), alerta roja (sueño), amarilla (cardio), deload sentadilla, fase bulk. */
 export function seedDemoDatabase(db: Database): void {
@@ -218,4 +279,5 @@ export function seedDemoDatabase(db: Database): void {
   for (const w of rows) {
     insertWeek(db, w);
   }
+  seedDemoDailyLogs(db, rows);
 }

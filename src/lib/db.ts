@@ -32,6 +32,14 @@ export async function getDb(): Promise<Database> {
           const { seedDemoDatabase } = await import("./demo.js");
           seedDemoDatabase(db);
           persistDb(db);
+        } else {
+          const d = db.exec("SELECT COUNT(*) AS c FROM daily_workout_logs");
+          const nd = Number(d[0]?.values[0]?.[0] ?? 0);
+          if (nd === 0) {
+            const { seedDemoDailyLogsFromWeeks } = await import("./demo.js");
+            seedDemoDailyLogsFromWeeks(db);
+            persistDb(db);
+          }
         }
       }
       return db;
