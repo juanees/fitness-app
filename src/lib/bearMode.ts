@@ -15,6 +15,8 @@ export type BearAnalysis = {
   kcalLine: string;
   alerts: Alert[];
   coachOrder: string;
+  /** True when that lift needs a 10 % deload next session (2 failed weeks). */
+  deload: { sent: boolean; banca: boolean; pm: boolean };
   suggestedTargets: {
     kcal: number;
     protein_g: number;
@@ -30,6 +32,11 @@ function weeksSinceStart(programStartIso: string): number {
   const now = new Date();
   const diff = (now.getTime() - start.getTime()) / (7 * 24 * 3600 * 1000);
   return Math.max(0, Math.floor(diff));
+}
+
+/** Whole weeks elapsed since program start (for Bear path / phases). */
+export function weeksSinceProgramStart(programStartIso: string): number {
+  return weeksSinceStart(programStartIso);
 }
 
 export function targetWeeklyGainKg(programStartIso: string): number {
@@ -133,13 +140,24 @@ export function analyzeBearMode(
   }
 
   const deloadParts: string[] = [];
+  let deloadSent = false;
+  let deloadBanca = false;
+  let deloadPm = false;
   if (weeks.length >= 2) {
     const a = weeks[weeks.length - 2]!;
     const b = weeks[weeks.length - 1]!;
-    if (a.fallo_sent && b.fallo_sent)
+    if (a.fallo_sent && b.fallo_sent) {
       deloadParts.push("sentadilla");
-    if (a.fallo_banca && b.fallo_banca) deloadParts.push("banca");
-    if (a.fallo_pm && b.fallo_pm) deloadParts.push("peso muerto");
+      deloadSent = true;
+    }
+    if (a.fallo_banca && b.fallo_banca) {
+      deloadParts.push("banca");
+      deloadBanca = true;
+    }
+    if (a.fallo_pm && b.fallo_pm) {
+      deloadParts.push("peso muerto");
+      deloadPm = true;
+    }
   }
   if (deloadParts.length) {
     alerts.push({
@@ -216,6 +234,7 @@ export function analyzeBearMode(
     kcalLine,
     alerts,
     coachOrder,
+    deload: { sent: deloadSent, banca: deloadBanca, pm: deloadPm },
     suggestedTargets: {
       kcal: Math.round(kcal),
       protein_g: Math.round(p),
