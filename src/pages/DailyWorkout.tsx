@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { demoLink } from "../lib/demoMode";
+import { trackerDemoLink } from "../lib/demoMode";
 import { useAppData, useBearAnalysis } from "../context/AppDataContext";
 import {
   buildSessionBlocks,
@@ -195,7 +195,7 @@ function RestTimer() {
 }
 
 export default function DailyWorkout() {
-  const { ready, weeks, refresh } = useAppData();
+  const { storageKey, trackerScope, ready, weeks, refresh } = useAppData();
   const analysis = useBearAnalysis(false);
   const [selectedDateIso, setSelectedDateIso] = useState(() => todayIsoLocal());
 
@@ -228,7 +228,7 @@ export default function DailyWorkout() {
 
   const loadForm = useCallback(async () => {
     if (!sessionPlan || !dowSession) return;
-    const db = await getDb();
+    const db = await getDb(storageKey);
     const log = loadDailyWorkoutLog(db, selectedDateIso);
     const next: Record<"sentadilla" | "banca" | "pm", string> = {
       sentadilla: "",
@@ -244,7 +244,7 @@ export default function DailyWorkout() {
     setWeights(next);
     setNotas(log?.notas ?? "");
     setSaveStatus("idle");
-  }, [sessionPlan, dowSession, selectedDateIso]);
+  }, [sessionPlan, dowSession, selectedDateIso, storageKey]);
 
   useEffect(() => {
     void loadForm();
@@ -268,9 +268,9 @@ export default function DailyWorkout() {
         if (!k) continue;
         row[k] = parseOptNum(weights[k] ?? "");
       }
-      const db = await getDb();
+      const db = await getDb(storageKey);
       upsertDailyWorkoutLog(db, row);
-      persistDb(db);
+      persistDb(db, storageKey);
       await refresh();
       setSaveStatus("saved");
     } catch {
@@ -288,7 +288,7 @@ export default function DailyWorkout() {
         <h1 className="page-title">Entreno diario</h1>
         <p className="muted">
           Necesitas al menos una semana registrada con pesos base.{" "}
-          <Link to={demoLink("/log")}>Ir al registro semanal</Link>.
+          <Link to={trackerDemoLink(trackerScope, "log")}>Ir al registro semanal</Link>.
         </p>
       </div>
     );
@@ -343,7 +343,7 @@ export default function DailyWorkout() {
           </p>
           <p className="muted" style={{ margin: 0 }}>
             Puedes ver cargas previstas en{" "}
-            <Link to={demoLink("/workout")}>Próximo entreno</Link>.
+            <Link to={trackerDemoLink(trackerScope, "workout")}>Próximo entreno</Link>.
           </p>
         </section>
       </div>
@@ -469,10 +469,10 @@ export default function DailyWorkout() {
       </section>
 
       <div className="cta-row">
-        <Link to={demoLink("/workout")} className="button-link ghost">
+        <Link to={trackerDemoLink(trackerScope, "workout")} className="button-link ghost">
           Próximo entreno
         </Link>
-        <Link to={demoLink("/")} className="button-link secondary">
+        <Link to={trackerDemoLink(trackerScope, "")} className="button-link secondary">
           Panel
         </Link>
       </div>

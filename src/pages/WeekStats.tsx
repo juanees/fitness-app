@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { demoLink } from "../lib/demoMode";
+import { trackerDemoLink } from "../lib/demoMode";
 import { WeekStatsCharts } from "../components/WeekStatsCharts";
 import { buildCurrentWeekStats, buildWeekDaySeries } from "../lib/weekStats";
 import { useAppData } from "../context/AppDataContext";
@@ -21,7 +21,7 @@ function formatWeekRangeLabel(mondayIso: string, sundayIso: string): string {
 }
 
 export default function WeekStats() {
-  const { ready, weeks, dailyWorkoutLogs } = useAppData();
+  const { ready, weeks, dailyWorkoutLogs, trackerScope } = useAppData();
   const stats = ready ? buildCurrentWeekStats(weeks, dailyWorkoutLogs) : null;
 
   if (!ready) {
@@ -114,19 +114,19 @@ export default function WeekStats() {
       {!hasDaily && !hasClose && (
         <p className="muted section-block">
           Aún no hay datos esta semana. Anota entrenos en{" "}
-          <Link to={demoLink("/daily")}>Entreno diario</Link> o el cierre del domingo en{" "}
-          <Link to={demoLink("/log")}>Registro semanal</Link>.
+          <Link to={trackerDemoLink(trackerScope, "daily")}>Entreno diario</Link> o el cierre del
+          domingo en <Link to={trackerDemoLink(trackerScope, "log")}>Registro semanal</Link>.
         </p>
       )}
 
       <div className="cta-row">
-        <Link to={demoLink("/daily")} className="button-link">
+        <Link to={trackerDemoLink(trackerScope, "daily")} className="button-link">
           Entreno diario
         </Link>
-        <Link to={demoLink("/log")} className="button-link secondary">
+        <Link to={trackerDemoLink(trackerScope, "log")} className="button-link secondary">
           Registro semanal
         </Link>
-        <Link to={demoLink("/")} className="button-link ghost">
+        <Link to={trackerDemoLink(trackerScope, "")} className="button-link ghost">
           Panel
         </Link>
       </div>

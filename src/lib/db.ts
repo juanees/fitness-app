@@ -1,6 +1,6 @@
 import type { Database } from "sql.js";
 import sqlWasmUrl from "sql.js/dist/sql-wasm.wasm?url";
-import { getStorageKey, isDemoMode } from "./demoMode";
+import { isDemoMode } from "./demoMode";
 
 async function loadSqlJs() {
   const mod = await import("sql.js");
@@ -13,14 +13,15 @@ async function loadSqlJs() {
   }>;
 }
 
-let dbPromise: Promise<Database> | null = null;
+const dbPromises = new Map<string, Promise<Database>>();
 
-export async function getDb(): Promise<Database> {
-  if (!dbPromise) {
-    dbPromise = (async () => {
+export async function getDb(storageKey: string): Promise<Database> {
+  let p = dbPromises.get(storageKey);
+  if (!p) {
+    p = (async () => {
       const initSqlJs = await loadSqlJs();
       const SQL = await initSqlJs({ locateFile: () => sqlWasmUrl });
-      const raw = localStorage.getItem(getStorageKey());
+      const raw = localStorage.getItem(storageKey);
       const db = raw
         ? new SQL.Database(Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)))
         : new SQL.Database();
@@ -31,21 +32,22 @@ export async function getDb(): Promise<Database> {
         if (n === 0) {
           const { seedDemoDatabase } = await import("./demo.js");
           seedDemoDatabase(db);
-          persistDb(db);
+          persistDb(db, storageKey);
         } else {
           const d = db.exec("SELECT COUNT(*) AS c FROM daily_workout_logs");
           const nd = Number(d[0]?.values[0]?.[0] ?? 0);
           if (nd === 0) {
             const { seedDemoDailyLogsFromWeeks } = await import("./demo.js");
             seedDemoDailyLogsFromWeeks(db);
-            persistDb(db);
+            persistDb(db, storageKey);
           }
         }
       }
       return db;
     })();
+    dbPromises.set(storageKey, p);
   }
-  return dbPromise;
+  return p;
 }
 
 function migrate(db: Database): void {
@@ -121,11 +123,11 @@ function ensureWeekBioColumns(db: Database): void {
   }
 }
 
-export function persistDb(db: Database): void {
+export function persistDb(db: Database, storageKey: string): void {
   const data = db.export();
   let binary = "";
   for (let i = 0; i < data.length; i++) binary += String.fromCharCode(data[i]!);
-  localStorage.setItem(getStorageKey(), btoa(binary));
+  localStorage.setItem(storageKey, btoa(binary));
 }
 
 export type SettingsRow = {

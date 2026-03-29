@@ -1,4 +1,5 @@
 import type { DailyWorkoutLogRow, SettingsRow, WeekRow } from "./db";
+import type { TrackerScope } from "./demoMode";
 import { asciiStrengthBlock, asciiWeightChart } from "./charts";
 
 export type Alert = {
@@ -136,10 +137,15 @@ export function mergeLastWeekStrengthWithDailyLogs(
 export function analyzeBearMode(
   weeksIn: WeekRow[],
   settings: SettingsRow,
-  opts?: { applyAdjustments?: boolean; dailyWorkoutLogs?: DailyWorkoutLogRow[] }
+  opts?: {
+    applyAdjustments?: boolean;
+    dailyWorkoutLogs?: DailyWorkoutLogRow[];
+    variant?: TrackerScope;
+  }
 ): BearAnalysis {
   const apply = opts?.applyAdjustments !== false;
   const dailyLogs = opts?.dailyWorkoutLogs ?? [];
+  const variant = opts?.variant ?? "bear";
   const weeks =
     weeksIn.length === 0
       ? weeksIn
@@ -287,10 +293,11 @@ export function analyzeBearMode(
       lastIn.banca !== last.banca ||
       lastIn.pm !== last.pm);
 
+  const weekBanner =
+    variant === "bear" ? `SEMANA ${weekLabel} – BEAR-MODE TRACKER` : `SEMANA ${weekLabel} – TRACKER GYM`;
+
   const summaryLines = [
-    last
-      ? `SEMANA ${weekLabel} – BEAR-MODE TRACKER`
-      : "Sin registros aún.",
+    last ? weekBanner : "Sin registros aún.",
     last
       ? `Peso: ${last.peso.toFixed(1).replace(".", ",")} kg (${vsPrev}) │ Tendencia global: ${weeksSpan} sem ${totalGain >= 0 ? "+" : ""}${totalGain.toFixed(1).replace(".", ",")} kg (${trendPerWeek.toFixed(2).replace(".", ",")} kg/semana)`
       : "",

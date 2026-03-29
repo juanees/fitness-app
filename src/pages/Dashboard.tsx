@@ -1,12 +1,13 @@
 import { Link } from "react-router-dom";
 import { BearChartsPanel } from "../components/FitnessCharts";
-import { demoLink } from "../lib/demoMode";
+import { demoSearchSuffix, trackerDemoLink } from "../lib/demoMode";
 import { targetWeeklyGainKg, weeksSinceProgramStart } from "../lib/bearMode";
 import { useAppData, useBearAnalysis } from "../context/AppDataContext";
 
 export default function Dashboard() {
-  const { ready, weeks, settings } = useAppData();
+  const { ready, weeks, settings, trackerScope } = useAppData();
   const analysis = useBearAnalysis(false);
+  const isBear = trackerScope === "bear";
 
   if (!ready) {
     return <p className="muted">Cargando SQLite…</p>;
@@ -28,13 +29,17 @@ export default function Dashboard() {
     <div className="page-dashboard">
       <h1 className="page-title">Panel</h1>
       <p className="muted intro">
-        Vista rápida de tu rumbo a Bear Mode: peso, fuerza y números de la semana.
+        {isBear
+          ? "Vista rápida de tu rumbo a Bear Mode: peso, fuerza y números de la semana."
+          : "Vista rápida de tu progreso: peso, fuerza y números de la semana."}
       </p>
 
       <section className="card-grid">
         <article className="card card-highlight">
           <h2 className="card-label">Fase actual</h2>
-          <p className="card-value">{bulkPhase ? "Bulk inicial" : "Consolidación"}</p>
+          <p className="card-value">
+            {bulkPhase ? (isBear ? "Bulk inicial" : "Etapa volumen") : "Consolidación"}
+          </p>
           <p className="card-meta">{phaseLabel}</p>
         </article>
 
@@ -120,20 +125,30 @@ export default function Dashboard() {
       {!last && (
         <p className="muted section-block">
           Aún no hay semanas.{" "}
-          <Link to={demoLink("/log")}>Registra la primera semana</Link> para ver métricas y gráficas.
+          <Link to={trackerDemoLink(trackerScope, "log")}>Registra la primera semana</Link> para ver
+          métricas y gráficas.
         </p>
       )}
 
       <div className="cta-row">
-        <Link to={demoLink("/workout")} className="button-link">
+        <Link to={trackerDemoLink(trackerScope, "workout")} className="button-link">
           Ver próximo entreno
         </Link>
-        <Link to={demoLink("/log")} className="button-link secondary">
+        <Link to={trackerDemoLink(trackerScope, "log")} className="button-link secondary">
           Registrar domingo
         </Link>
-        <Link to={demoLink("/bear")} className="button-link ghost">
-          Camino Bear
-        </Link>
+        {isBear ? (
+          <Link to={trackerDemoLink(trackerScope, "guide")} className="button-link ghost">
+            Camino Bear
+          </Link>
+        ) : (
+          <Link
+            to={{ pathname: "/bear", search: demoSearchSuffix() }}
+            className="button-link ghost"
+          >
+            Bear Mode (histórico)
+          </Link>
+        )}
       </div>
     </div>
   );

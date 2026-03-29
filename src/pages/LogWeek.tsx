@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { demoLink } from "../lib/demoMode";
+import { trackerDemoLink } from "../lib/demoMode";
 import { BearChartsPanel } from "../components/FitnessCharts";
 import { analyzeBearMode } from "../lib/bearMode";
 import { useAppData } from "../context/AppDataContext";
@@ -45,7 +45,8 @@ function isoDateDaysAgo(days: number): string {
 }
 
 export default function LogWeek() {
-  const { ready, weeks, settings, refresh, dailyWorkoutLogs } = useAppData();
+  const { ready, weeks, settings, refresh, dailyWorkoutLogs, storageKey, trackerScope } =
+    useAppData();
 
   const [programStart, setProgramStart] = useState(() => isoDateDaysAgo(7));
   const [peso, setPeso] = useState("");
@@ -80,8 +81,12 @@ export default function LogWeek() {
 
   const analysis = useMemo(() => {
     if (!settings || weeks.length === 0) return null;
-    return analyzeBearMode(weeks, settings, { applyAdjustments: false, dailyWorkoutLogs });
-  }, [weeks, settings, dailyWorkoutLogs]);
+    return analyzeBearMode(weeks, settings, {
+      applyAdjustments: false,
+      dailyWorkoutLogs,
+      variant: trackerScope,
+    });
+  }, [weeks, settings, dailyWorkoutLogs, trackerScope]);
 
   const livePreview = useMemo(() => {
     if (!settings) return null;
@@ -113,7 +118,7 @@ export default function LogWeek() {
       bio_edad_metabolica: parseOptNum(bioEdadMet),
     };
     const merged = [...weeks, fakeWeek];
-    return analyzeBearMode(merged, settings, { applyAdjustments: false });
+    return analyzeBearMode(merged, settings, { applyAdjustments: false, variant: trackerScope });
   }, [
     settings,
     weeks,
@@ -127,6 +132,7 @@ export default function LogWeek() {
     pecho,
     cardio,
     notas,
+    trackerScope,
     weekEnding,
     falloSent,
     falloBanca,
@@ -145,7 +151,7 @@ export default function LogWeek() {
   const handleSaveWeek = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      const db = await getDb();
+      const db = await getDb(storageKey);
       const s = loadSettings(db);
       saveSettings(db, { ...s, program_start_iso: programStart });
 
@@ -181,6 +187,7 @@ export default function LogWeek() {
       const next = analyzeBearMode(updatedWeeks, nextSettings, {
         applyAdjustments: true,
         dailyWorkoutLogs: dailyLogs,
+        variant: trackerScope,
       });
       updateTargetsFromAnalysis(
         db,
@@ -189,7 +196,7 @@ export default function LogWeek() {
         next.suggestedTargets.fat_g,
         next.suggestedTargets.carb_g
       );
-      persistDb(db);
+      persistDb(db, storageKey);
       await refresh();
       setPeso("");
       setSueno("");
@@ -236,6 +243,8 @@ export default function LogWeek() {
       bioTmb,
       bioEdadMet,
       refresh,
+      storageKey,
+      trackerScope,
     ]
   );
 
@@ -248,7 +257,7 @@ export default function LogWeek() {
       <h1 className="page-title">Registro semanal</h1>
       <p className="muted intro">
         Entrada tipo domingo. Los datos viven en SQLite del navegador (localStorage).{" "}
-        <Link to={demoLink("/")}>Volver al panel</Link>.
+        <Link to={trackerDemoLink(trackerScope, "")}>Volver al panel</Link>.
       </p>
 
       <h2>Programa</h2>

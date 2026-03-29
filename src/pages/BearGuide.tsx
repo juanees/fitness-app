@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
-import { demoLink } from "../lib/demoMode";
+import { trackerDemoLink } from "../lib/demoMode";
 import { targetWeeklyGainKg, weeksSinceProgramStart } from "../lib/bearMode";
 import { useAppData } from "../context/AppDataContext";
 
 export default function BearGuide() {
-  const { ready, settings } = useAppData();
+  const { ready, settings, trackerScope } = useAppData();
 
   if (!ready || !settings) {
     return <p className="muted">Cargando…</p>;
@@ -95,10 +95,10 @@ export default function BearGuide() {
       </section>
 
       <div className="cta-row">
-        <Link to={demoLink("/log")} className="button-link">
+        <Link to={trackerDemoLink(trackerScope, "log")} className="button-link">
           Registrar semana
         </Link>
-        <Link to={demoLink("/workout")} className="button-link secondary">
+        <Link to={trackerDemoLink(trackerScope, "workout")} className="button-link secondary">
           Ver entreno de hoy
         </Link>
       </div>

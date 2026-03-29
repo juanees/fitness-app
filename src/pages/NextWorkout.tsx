@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { demoLink } from "../lib/demoMode";
+import { trackerDemoLink } from "../lib/demoMode";
 import { useBearAnalysis, useAppData } from "../context/AppDataContext";
 import {
   buildSessionBlocks,
@@ -15,7 +15,7 @@ function formatLongDate(d: Date): string {
 }
 
 export default function NextWorkout() {
-  const { ready, weeks } = useAppData();
+  const { ready, weeks, trackerScope } = useAppData();
   const analysis = useBearAnalysis(false);
   const slot = nextTrainingSlot(new Date());
 
@@ -30,7 +30,7 @@ export default function NextWorkout() {
         <p className="muted">
           Necesitas al menos una semana registrada con pesos de sentadilla, banca y peso
           muerto.{" "}
-          <Link to={demoLink("/log")}>Ir al registro semanal</Link>.
+          <Link to={trackerDemoLink(trackerScope, "log")}>Ir al registro semanal</Link>.
         </p>
       </div>
     );
@@ -100,10 +100,10 @@ export default function NextWorkout() {
       </section>
 
       <div className="cta-row">
-        <Link to={demoLink("/")} className="button-link ghost">
+        <Link to={trackerDemoLink(trackerScope, "")} className="button-link ghost">
           Volver al panel
         </Link>
-        <Link to={demoLink("/log")} className="button-link secondary">
+        <Link to={trackerDemoLink(trackerScope, "log")} className="button-link secondary">
           Registrar semana
         </Link>
       </div>
